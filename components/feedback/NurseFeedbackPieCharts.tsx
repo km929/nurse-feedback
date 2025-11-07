@@ -1,18 +1,14 @@
 "use client";
 
-import * as React from "react";
-import { useMemo, useEffect, useState } from "react";
-import { Label, Pie, PieChart, Sector } from "recharts";
+import { Label, Pie, PieChart, Sector, type TooltipProps } from "recharts";
 import type { PieSectorDataItem } from "recharts/types/polar/Pie";
-
-import { useFeedbackStore } from "@/app/Store/useFeedbackStore";
+import { ResponsiveContainer } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   type ChartConfig,
   ChartContainer,
   ChartStyle,
   ChartTooltip,
-  ChartTooltipContent,
   chartColors,
 } from "@/components/ui/chart";
 import {
@@ -22,6 +18,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useEffect, useMemo, useState } from "react";
+import { useFeedbackStore } from "@/app/Store/useFeedbackStore";
 
 type CountMap = Record<string, number>;
 
@@ -43,16 +41,55 @@ function slugify(label: string) {
 function mapToPieData(
   map: CountMap,
   categories: string[]
-): Array<{ name: string; value: number; fill: string }> {
+): Array<{ status: string; label: string; value: number; fill: string }> {
   return categories.map((cat, i) => {
     const key = slugify(cat);
     return {
-      name: cat,
+      status: key,
+      label: cat,
       value: map[cat] || 0,
       fill: `var(--color-${key})`,
     };
   });
 }
+
+const CustomTooltip = ({ active, payload }: any) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-card text-card-foreground py-2 px-4 rounded-md border border-border text-sm shadow-lg">
+        <p className="flex items-center gap-2.5 mb-0">
+          <span
+            className="inline-block w-3 h-3 rounded-sm"
+            style={{ backgroundColor: payload[0].payload?.fill || payload[0].color }}
+          ></span>
+          <span>
+            {payload?.[0]?.name ? payload[0].name : ""}{" "}
+            <span className="font-bold text-primary">{payload[0].value}</span>
+          </span>
+        </p>
+      </div>
+    );
+  }
+  return null;
+};
+
+const CustomLegend = ({ data }: { data: any[] }) => {
+  return (
+    <div className="grid grid-cols-1 gap-3">
+      {data.map((item) => (
+        <div key={item.status} className="flex items-center gap-2">
+          <span
+            className="inline-block w-3 h-3 rounded-sm"
+            style={{ backgroundColor: item.fill }}
+          ></span>
+          <span className="text-sm">
+            {item.label}: {item.value}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+};
 
 function PieCard({
   title,
@@ -62,7 +99,7 @@ function PieCard({
 }: {
   title: string;
   id: string;
-  data: Array<{ name: string; value: number; fill: string }>;
+  data: Array<{ status: string; label: string; value: number; fill: string }>;
   categories: string[];
 }) {
   const chartConfig: ChartConfig = categories.reduce((acc, cat, i) => {
@@ -71,55 +108,66 @@ function PieCard({
     return acc;
   }, {} as ChartConfig);
 
-  const [activeIndex, setActiveIndex] = React.useState(0);
+  const [activeStatus, setActiveStatus] = useState(() => data[0]?.status || "");
 
-  const activeData = data[activeIndex];
-  const total = data.reduce((s, d) => s + d.value, 0);
+  useEffect(() => {
+    if (data.length > 0 && !data.find((item) => item.status === activeStatus)) {
+      setActiveStatus(data[0].status);
+    }
+  }, [data, activeStatus]);
+
+  const activeIndex = useMemo(
+    () => Math.max(0, data.findIndex((item) => item.status === activeStatus)),
+    [activeStatus, data]
+  );
+
+  const statuses = useMemo(
+    () => data.map((item) => item.status),
+    [data]
+  );
 
   return (
-    <Card data-chart={id} className="flex flex-col">
+    <Card
+      data-chart={id}
+      className="flex flex-col border border-border text-foreground w-full bg-card"
+    >
       <ChartStyle id={id} config={chartConfig} />
-      <CardHeader className="flex-row items-start space-y-0 pb-0">
-        <div className="grid gap-1">
+      <CardHeader className="flex flex-col items-start gap-3 pb-0">
+        <div className="grid gap-1 flex-1">
           <CardTitle className="text-base">{title}</CardTitle>
         </div>
         {categories.length > 1 && (
-          <Select
-            value={categories[activeIndex]}
-            onValueChange={(value) => {
-              const idx = categories.indexOf(value);
-              if (idx >= 0) setActiveIndex(idx);
-            }}
-          >
+          <Select value={activeStatus} onValueChange={setActiveStatus}>
             <SelectTrigger
-              className="ml-auto h-7 w-[130px] rounded-lg pl-2.5"
-              aria-label="Select a value"
+              className="h-8 w-[180px] bg-background rounded-lg pl-2.5 border-border"
+              aria-label="Select a category"
             >
               <SelectValue placeholder="Select category" />
             </SelectTrigger>
-            <SelectContent align="end" className="rounded-xl">
-              {categories.map((cat) => {
-                const key = slugify(cat);
-                const config = chartConfig[key];
+            <SelectContent
+              align="end"
+              className="rounded-xl bg-popover text-popover-foreground border-border"
+            >
+              {statuses.map((key) => {
+                const config = chartConfig[key as keyof typeof chartConfig];
+                const dataItem = data.find((item) => item.status === key);
 
-                if (!config) {
-                  return null;
-                }
+                if (!config || !dataItem) return null;
 
                 return (
                   <SelectItem
-                    key={cat}
-                    value={cat}
+                    key={key}
+                    value={key}
                     className="rounded-lg [&_span]:flex"
                   >
                     <div className="flex items-center gap-2 text-xs">
                       <span
-                        className="flex h-3 w-3 shrink-0 rounded-xs"
+                        className="flex h-3 w-3 shrink-0 rounded-sm"
                         style={{
-                          backgroundColor: `var(--color-${key})`,
+                          backgroundColor: dataItem.fill,
                         }}
                       />
-                      {config?.label}
+                      {config.label}
                     </div>
                   </SelectItem>
                 );
@@ -128,72 +176,74 @@ function PieCard({
           </Select>
         )}
       </CardHeader>
-      <CardContent className="flex flex-1 justify-center pb-0">
-        <ChartContainer
-          id={id}
-          config={chartConfig}
-          className="mx-auto aspect-square w-full max-w-[300px]"
-        >
-          <PieChart>
-            <ChartTooltip
-              cursor={false}
-              content={<ChartTooltipContent hideLabel />}
-            />
-            <Pie
-              data={data}
-              dataKey="value"
-              nameKey="name"
-              innerRadius={60}
-              strokeWidth={5}
-              onMouseEnter={(_, index) => setActiveIndex(index ?? 0)}
-              activeShape={({
-                outerRadius = 0,
-                ...props
-              }: PieSectorDataItem) => (
-                <g>
-                  <Sector {...props} outerRadius={outerRadius + 10} />
-                  <Sector
-                    {...props}
-                    outerRadius={outerRadius + 25}
-                    innerRadius={outerRadius + 12}
-                  />
-                </g>
-              )}
-              {...({ activeIndex } as React.ComponentProps<typeof Pie>)}
-            >
-              <Label
-                content={({ viewBox }) => {
-                  if (viewBox && "cx" in viewBox && "cy" in viewBox) {
+      <CardContent className="flex flex-col items-center gap-4 pb-4">
+        <div className="w-full h-[280px]">
+          <ChartContainer
+            id={id}
+            config={chartConfig}
+            className="w-full h-full"
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <ChartTooltip cursor={false} content={<CustomTooltip />} />
+                <Pie
+                  data={data}
+                  dataKey="value"
+                  nameKey="label"
+                  innerRadius={60}
+                  strokeWidth={5}
+                  {...({ activeIndex } as any)}
+                  activeShape={(props: PieSectorDataItem) => {
+                    const { outerRadius = 0 } = props;
                     return (
-                      <text
-                        x={viewBox.cx}
-                        y={viewBox.cy}
-                        textAnchor="middle"
-                        dominantBaseline="middle"
-                      >
-                        <tspan
-                          x={viewBox.cx}
-                          y={viewBox.cy}
-                          className="fill-foreground text-3xl font-bold"
-                        >
-                          {activeData?.value.toLocaleString() ||
-                            total.toLocaleString()}
-                        </tspan>
-                        <tspan
-                          x={viewBox.cx}
-                          y={(viewBox.cy || 0) + 24}
-                          className="fill-muted-foreground"
-                        >
-                          {activeData?.name || "Total"}
-                        </tspan>
-                      </text>
+                      <g>
+                        <Sector {...props} outerRadius={outerRadius + 10} />
+                        <Sector
+                          {...props}
+                          outerRadius={outerRadius + 25}
+                          innerRadius={outerRadius + 12}
+                        />
+                      </g>
                     );
-                  }
-                }}
-              />
-            </Pie>
-          </PieChart>
-        </ChartContainer>
+                  }}
+                >
+                  <Label
+                    content={({ viewBox }) => {
+                      if (viewBox && "cx" in viewBox && "cy" in viewBox) {
+                        const { cx, cy } = viewBox;
+                        return (
+                          <text
+                            x={cx}
+                            y={cy}
+                            textAnchor="middle"
+                            dominantBaseline="middle"
+                          >
+                            <tspan
+                              x={cx}
+                              y={cy}
+                              className="text-2xl font-bold fill-foreground"
+                            >
+                              {data[activeIndex]?.value.toLocaleString() || 0}
+                            </tspan>
+                            <tspan
+                              x={cx}
+                              y={(cy || 0) + 20}
+                              className="fill-muted-foreground text-xs"
+                            >
+                              {data[activeIndex]?.label || "Total"}
+                            </tspan>
+                          </text>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+          </ChartContainer>
+        </div>
+        <CustomLegend data={data} />
       </CardContent>
     </Card>
   );

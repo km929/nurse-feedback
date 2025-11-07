@@ -60,7 +60,9 @@ const CustomTooltip = ({ active, payload }: any) => {
         <p className="flex items-center gap-2.5 mb-0">
           <span
             className="inline-block w-3 h-3 rounded-sm"
-            style={{ backgroundColor: payload[0].payload?.fill || payload[0].color }}
+            style={{
+              backgroundColor: payload[0].payload?.fill || payload[0].color,
+            }}
           ></span>
           <span>
             {payload?.[0]?.name ? payload[0].name : ""}{" "}
@@ -117,14 +119,15 @@ function PieCard({
   }, [data, activeStatus]);
 
   const activeIndex = useMemo(
-    () => Math.max(0, data.findIndex((item) => item.status === activeStatus)),
+    () =>
+      Math.max(
+        0,
+        data.findIndex((item) => item.status === activeStatus)
+      ),
     [activeStatus, data]
   );
 
-  const statuses = useMemo(
-    () => data.map((item) => item.status),
-    [data]
-  );
+  const statuses = useMemo(() => data.map((item) => item.status), [data]);
 
   return (
     <Card
@@ -420,7 +423,7 @@ export default function NurseFeedbackPieCharts() {
   return (
     <div className="space-y-10">
       <section>
-        <h2 className="mb-4 text-xl font-semibold">
+        <h2 className="mb-4 text-xl text-primary font-extrabold">
           Tablet & Internet Performance
         </h2>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -452,7 +455,7 @@ export default function NurseFeedbackPieCharts() {
       </section>
 
       <section>
-        <h2 className="mb-4 text-xl font-semibold">
+        <h2 className="mb-4 text-xl text-primary font-extrabold">
           Work Environment & Clinic Conditions
         </h2>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -472,7 +475,7 @@ export default function NurseFeedbackPieCharts() {
       </section>
 
       <section>
-        <h2 className="mb-4 text-xl font-semibold">
+        <h2 className="mb-4 text-xl text-primary font-extrabold">
           Career Satisfaction & Growth
         </h2>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -498,7 +501,9 @@ export default function NurseFeedbackPieCharts() {
       </section>
 
       <section>
-        <h2 className="mb-4 text-xl font-semibold">Additional Insights</h2>
+        <h2 className="mb-4 text-xl text-primary font-extrabold">
+          Additional Insights
+        </h2>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <PieCard
             id="medicines-availability"

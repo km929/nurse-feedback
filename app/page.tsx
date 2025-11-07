@@ -20,7 +20,9 @@ export default function Page() {
     <main className="container mx-auto py-10 px-7 ">
       <div className="space-y-8 text-center">
         <div>
-          <h1 className="text-4xl font-bold mb-2">Nurse Feedback Dashboard</h1>
+          <h1 className="text-4xl font-bold mb-2 text-primary">
+            Nurse Feedback Dashboard
+          </h1>
           <p className="text-muted-foreground">
             View and analyze nurse feedback data across three categories
           </p>
